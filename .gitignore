@@ -1,0 +1,14 @@
+# PlatformIO
+.pio/
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Operating system
+.DS_Store
+Thumbs.db
+
+# Editor
+.vscode/
