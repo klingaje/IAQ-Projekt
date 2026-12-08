@@ -6,7 +6,7 @@ The firmware is located in:
 
 The project uses PlatformIO with the ESP8266 NodeMCU V3 development board and the Arduino framework.
 
-When opening the entire IAQ_Slutarbete project root folder in VS Code, PlatformIO commands can be executed through the integrated PowerShell terminal.
+When opening the entire project root folder in VS Code, PlatformIO commands can be executed through the integrated PowerShell terminal.
 
 ## Build Firmware
 
