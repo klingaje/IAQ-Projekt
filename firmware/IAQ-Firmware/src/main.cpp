@@ -1,50 +1,77 @@
 #include <Arduino.h>
+#include "SGP30Sensor.h"
 #include "STCC4Sensor.h"
 
-constexpr unsigned long MEASUREMENT_INTERVAL_MS = 2000;
+constexpr unsigned long STCC4_MEASUREMENT_INTERVAL_MS = 2000;
+constexpr unsigned long SGP30_MEASUREMENT_INTERVAL_MS = 1000;
 
-STCC4Sensor iaqSensor;
+STCC4Sensor stcc4Sensor;
 STCC4Measurement measurement = {};
-unsigned long lastMeasurementTime = 0;
+SGP30Sensor sgp30Sensor;
+SGP30Measurement sgp30Measurement = {};
+unsigned long lastSTCC4MeasurementTime = 0;
+unsigned long lastSGP30MeasurementTime = 0;
 
 void setup() {
     Serial.begin(115200);
     Serial.println("IAQ Monitoring System Started!");
 
-    if (!iaqSensor.begin()) {
+    if (!stcc4Sensor.begin()) {
         Serial.println("STCC4 initialization failed. Check I2C wiring and sensor address.");
         while (true) {
             delay(1000);
         }
     }
 
-    if (!iaqSensor.startContinuousMeasurement()) {
+    if (!stcc4Sensor.startContinuousMeasurement()) {
         Serial.println("Failed to start STCC4 continuous measurement.");
         while (true) {
             delay(1000);
         }
     }
 
+    if (!sgp30Sensor.begin()) {
+        Serial.println("SGP30 initialization failed. Check I2C wiring and sensor address.");
+        while (true) {
+            delay(1000);
+        }
+    }
+
     Serial.println("STCC4 continuous measurement started.");
+    Serial.println("SGP30 initialized; TVOC and equivalent CO2 readings will follow.");
 }
 
 void loop() {
-    if (millis() - lastMeasurementTime < MEASUREMENT_INTERVAL_MS) {
-        return;
-    }
-    lastMeasurementTime = millis();
+    const unsigned long now = millis();
 
-    if (!iaqSensor.readMeasurement(measurement)) {
-        Serial.println("STCC4 measurement read failed.");
-        return;
+    if (now - lastSGP30MeasurementTime >= SGP30_MEASUREMENT_INTERVAL_MS) {
+        lastSGP30MeasurementTime = now;
+
+        if (!sgp30Sensor.readMeasurement(sgp30Measurement)) {
+            Serial.println("SGP30 measurement read failed.");
+        } else {
+            Serial.print("TVOC: ");
+            Serial.print(sgp30Measurement.tvocPpb);
+            Serial.print(" ppb, SGP30 equivalent CO2: ");
+            Serial.print(sgp30Measurement.equivalentCo2Ppm);
+            Serial.println(" ppm");
+        }
     }
 
-    Serial.print("CO2: ");
-    Serial.print(measurement.co2Concentration);
-    Serial.print(" ppm, Temperature: ");
-    Serial.print(measurement.temperature);
-    Serial.print(" C, Humidity: ");
-    Serial.print(measurement.humidity);
-    Serial.print(" %, Sensor status: ");
-    Serial.println(measurement.status);
+    if (now - lastSTCC4MeasurementTime >= STCC4_MEASUREMENT_INTERVAL_MS) {
+        lastSTCC4MeasurementTime = now;
+
+        if (!stcc4Sensor.readMeasurement(measurement)) {
+            Serial.println("STCC4 measurement read failed.");
+        } else {
+            Serial.print("STCC4 CO2: ");
+            Serial.print(measurement.co2Concentration);
+            Serial.print(" ppm, Temperature: ");
+            Serial.print(measurement.temperature);
+            Serial.print(" C, Humidity: ");
+            Serial.print(measurement.humidity);
+            Serial.print(" %, Sensor status: ");
+            Serial.println(measurement.status);
+        }
+    }
 }
