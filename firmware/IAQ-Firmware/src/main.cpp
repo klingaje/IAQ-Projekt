@@ -1,4 +1,5 @@
 #include <Arduino.h>
+#include "IAQDisplay.h"
 #include "SGP30Sensor.h"
 #include "STCC4Sensor.h"
 
@@ -9,12 +10,22 @@ STCC4Sensor stcc4Sensor;
 STCC4Measurement measurement = {};
 SGP30Sensor sgp30Sensor;
 SGP30Measurement sgp30Measurement = {};
+IAQDisplay iaqDisplay;
 unsigned long lastSTCC4MeasurementTime = 0;
 unsigned long lastSGP30MeasurementTime = 0;
+bool sgp30Ready = false;
+bool displayReady = false;
 
 void setup() {
     Serial.begin(115200);
     Serial.println("IAQ Monitoring System Started!");
+
+    displayReady = iaqDisplay.begin();
+    if (!displayReady) {
+        Serial.println("OLED buffer initialization failed. Continuing without display.");
+    } else {
+        Serial.println("OLED test screen sent.");
+    }
 
     if (!stcc4Sensor.begin()) {
         Serial.println("STCC4 initialization failed. Check I2C wiring and sensor address.");
@@ -32,19 +43,19 @@ void setup() {
 
     if (!sgp30Sensor.begin()) {
         Serial.println("SGP30 initialization failed. Check I2C wiring and sensor address.");
-        while (true) {
-            delay(1000);
-        }
+    } else {
+        sgp30Ready = true;
+        Serial.println("SGP30 initialized; TVOC and equivalent CO2 readings will follow.");
     }
 
     Serial.println("STCC4 continuous measurement started.");
-    Serial.println("SGP30 initialized; TVOC and equivalent CO2 readings will follow.");
 }
 
 void loop() {
     const unsigned long now = millis();
 
-    if (now - lastSGP30MeasurementTime >= SGP30_MEASUREMENT_INTERVAL_MS) {
+    if (sgp30Ready &&
+        now - lastSGP30MeasurementTime >= SGP30_MEASUREMENT_INTERVAL_MS) {
         lastSGP30MeasurementTime = now;
 
         if (!sgp30Sensor.readMeasurement(sgp30Measurement)) {
@@ -72,6 +83,10 @@ void loop() {
             Serial.print(measurement.humidity);
             Serial.print(" %, Sensor status: ");
             Serial.println(measurement.status);
+
+            if (displayReady) {
+                iaqDisplay.showMeasurement(measurement);
+            }
         }
     }
 }
